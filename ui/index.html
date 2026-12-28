@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Minecraft 清理与优化</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">Minecraft 清理与优化</div>
+  <div class="topbar-controls">
+    <input id="dirInput" type="text" placeholder="游戏目录（.minecraft / 版本隔离目录 / Prism 实例）" spellcheck="false">
+    <button id="btnBrowse" class="btn">浏览…</button>
+    <select id="versionSelect" title="版本（留空 = 全局目录）"><option value="">全局目录</option></select>
+    <button id="btnScan" class="btn primary">开始扫描</button>
+  </div>
+</header>
+
+<div id="layout">
+  <nav id="sidenav">
+    <button class="nav-item active" data-page="language">语言文件</button>
+    <button class="nav-item" data-page="audio">音频文件</button>
+    <button class="nav-item" data-page="config">模组 Config</button>
+    <button class="nav-item" data-page="trace">使用痕迹</button>
+    <button class="nav-item" data-page="library">依赖库</button>
+    <button class="nav-item" data-page="java">Java 清理</button>
+    <button class="nav-item" data-page="jar">JAR 优化</button>
+    <button class="nav-item" data-page="menu">主界面定制</button>
+    <button class="nav-item" data-page="pack">打包单文件 MC</button>
+    <button class="nav-item" data-page="optimize">游戏优化</button>
+    <button class="nav-item" data-page="restore">文件还原</button>
+    <button class="nav-item" data-page="log">警告与日志</button>
+  </nav>
+
+  <main id="content">
+    <div id="statsCards" class="stats"></div>
+
+    <div id="pages">
+      <!-- ============ 语言文件 ============ -->
+      <section id="page-language" class="page active clean-page">
+        <div class="card">
+          <div class="row wrap">
+            <label><input type="checkbox" id="selLang" checked> 启用语言文件清理</label>
+            <span class="muted">清理 assets/indexes 与 assets/objects 中未被保留语言引用的语言文件；跨索引共享的物理对象文件绝不误删。</span>
+          </div>
+          <div class="row wrap">
+            <span>保留语言：</span>
+            <span id="keepLangBoxes" class="lang-boxes"></span>
+            <input id="keepLangCustom" type="text" placeholder="自定义语言代码" size="14" spellcheck="false">
+            <button class="btn small" id="btnKeepLangAdd">添加</button>
+            <label><input type="checkbox" id="rpLangs"> 含解压资源包中的语言</label>
+            <label><input type="checkbox" id="cleanLangIndex" checked> 清理后同步移除 assets/indexes/*.json 中的对应语言条目</label>
+          </div>
+          <div class="muted" id="detectedLangs"></div>
+        </div>
+        <div class="card grow">
+          <div class="table-wrap">
+            <table class="items-table">
+              <thead><tr><th class="col-check"><input type="checkbox" class="selAll" title="全选 / 全不选本页"></th><th>子类</th><th>路径</th><th>大小</th><th>原因</th></tr></thead>
+              <tbody class="itemsBody"><tr><td colspan="5" class="empty">尚未扫描。选择目录后点击「开始扫描」。</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 音频文件 ============ -->
+      <section id="page-audio" class="page clean-page">
+        <div class="card">
+          <div class="row wrap">
+            <label><input type="checkbox" id="selAudio" checked> 启用音频文件清理</label>
+            <span class="muted">仅清理音频文件（.ogg/.wav/.mp3/.mus），保留 sounds.json 事件索引。</span>
+          </div>
+          <div class="row wrap">
+            音频子类：
+            <label><input type="checkbox" class="audioSub" value="music" checked> 背景音乐</label>
+            <label><input type="checkbox" class="audioSub" value="records" checked> 唱片音乐</label>
+            <label><input type="checkbox" class="audioSub" value="ambient" checked> 环境音效</label>
+            <label><input type="checkbox" class="audioSub" value="other" checked> 其他音效</label>
+            <label><input type="checkbox" id="rpAudio"> 含解压资源包中的音频</label>
+          </div>
+        </div>
+        <div class="card grow">
+          <div class="table-wrap">
+            <table class="items-table">
+              <thead><tr><th class="col-check"><input type="checkbox" class="selAll" title="全选 / 全不选本页"></th><th>子类</th><th>路径</th><th>大小</th><th>原因</th></tr></thead>
+              <tbody class="itemsBody"><tr><td colspan="5" class="empty">尚未扫描。</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 模组 Config ============ -->
+      <section id="page-config" class="page clean-page">
+        <div class="card">
+          <div class="row wrap">
+            <label><input type="checkbox" id="selConfig" checked> 启用模组 Config 清理</label>
+            <label><input type="checkbox" id="cfgSaves" checked> 非现存存档残留</label>
+            <label><input type="checkbox" id="cfgMods" checked> 已卸载模组残留</label>
+            <label><input type="checkbox" id="cfgRisk" checked> 识别风险内容（仅列出，需手动勾选）</label>
+            <label><input type="checkbox" id="cfgDisabled" checked> 禁用模组视为已安装</label>
+          </div>
+          <div class="row wrap">
+            <button class="btn small" id="btnToggleContext">查看识别到的存档与模组</button>
+            <button class="btn small" id="btnToggleWhitelist">管理白名单</button>
+            <span class="muted">白名单中的文件名 / 目录名在扫描时会被跳过。</span>
+          </div>
+          <div id="contextPanel" class="subpanel hidden">
+            <div class="muted">现存存档 saves/：</div>
+            <div id="ctxSaves" class="chips"></div>
+            <div class="muted">已安装模组 mods/：</div>
+            <div id="ctxMods" class="chips"></div>
+          </div>
+          <div id="whitelistPanel" class="subpanel hidden">
+            <div class="row wrap">
+              <input id="whitelistInput" type="text" placeholder="文件名或目录名" size="24">
+              <button class="btn small" id="btnWhitelistAdd">添加</button>
+              <span id="whitelistList" class="chips"></span>
+            </div>
+          </div>
+        </div>
+        <div class="card grow">
+          <div class="table-wrap">
+            <table class="items-table">
+              <thead><tr><th class="col-check"><input type="checkbox" class="selAll" title="全选 / 全不选本页"></th><th>类别</th><th>子类</th><th>路径</th><th>大小</th><th>原因</th></tr></thead>
+              <tbody class="itemsBody"><tr><td colspan="6" class="empty">尚未扫描。</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 使用痕迹 ============ -->
+      <section id="page-trace" class="page clean-page">
+        <div class="card">
+          <div class="row wrap">
+            <label><input type="checkbox" id="selTrace" checked> 启用使用痕迹清理</label>
+            <span class="muted">清理运行痕迹、加载器缓存、下载缓存与存档备份文件夹，绝不触碰 saves 中的真实存档、mods、config、assets 与 versions。</span>
+          </div>
+          <div class="row wrap">
+            <label><input type="checkbox" id="trLogs" checked> 运行日志 logs/</label>
+            <label><input type="checkbox" id="trCrash" checked> 崩溃报告 crash-reports/</label>
+            <label><input type="checkbox" id="trMixin" checked> Mixin 缓存 .mixin.out/</label>
+            <label><input type="checkbox" id="trFabric" checked> Fabric 缓存 .fabric/</label>
+            <label><input type="checkbox" id="trDownloads" checked> 下载缓存 downloads/</label>
+            <label><input type="checkbox" id="trDebug" checked> 调试目录 debug/</label>
+            <label><input type="checkbox" id="trData" checked> 数据缓存 data/</label>
+            <label><input type="checkbox" id="trLangJson" checked> 语言缓存 lang.json</label>
+            <label><input type="checkbox" id="trBackups" checked> 存档备份 backups/</label>
+            <label><input type="checkbox" id="trDumps" checked> JVM 崩溃转储</label>
+          </div>
+          <div class="row wrap">
+            <label><input type="checkbox" id="trAccount"> 账号与联机缓存（删除后需重新登录）</label>
+            <label><input type="checkbox" id="trRecent"> Windows 最近使用记录</label>
+            <label><input type="checkbox" id="trPrefetch"> Prefetch 预读取（需管理员权限）</label>
+          </div>
+        </div>
+        <div class="card grow">
+          <div class="table-wrap">
+            <table class="items-table">
+              <thead><tr><th class="col-check"><input type="checkbox" class="selAll" title="全选 / 全不选本页"></th><th>子类</th><th>路径</th><th>大小</th><th>原因</th></tr></thead>
+              <tbody class="itemsBody"><tr><td colspan="5" class="empty">尚未扫描。</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 依赖库 ============ -->
+      <section id="page-library" class="page clean-page">
+        <div class="card">
+          <div class="row wrap">
+            <label><input type="checkbox" id="selLib" checked> 启用依赖库无用文件清理</label>
+            <span class="muted">遍历所有已安装版本 JSON（含继承链），未被任何版本引用的 libraries 文件即为无用。</span>
+          </div>
+          <div class="muted">安全边界：启动器运行时注入的库（如 -javaagent 的 lwjgl-unsafe-agent）按前缀整体保护；找不到任何版本 JSON 或提取不到依赖引用时不列出任何条目；继承链断裂时全部默认不勾选；.pom / .sha1 等附属文件默认不勾选。</div>
+          <div class="row wrap">
+            <span class="muted">保护前缀：</span>
+            <span id="libPrefixes" class="mono"></span>
+            <span class="spacer"></span>
+            <button class="btn" id="btnLibPrefixEdit">修改保护前缀…</button>
+          </div>
+          <div id="libPrefixPanel" class="inline-panel hidden">
+            <div class="muted">命中的 libraries 子路径（以 <span class="mono">/</span> 结尾）整体保护，不会出现在待删列表里。</div>
+            <div id="libPrefixList" class="chips"></div>
+            <div class="row wrap">
+              <input id="libPrefixInput" class="wide" placeholder="例如 com/example/mylib/ 或 org/glavo/lwjgl-unsafe-agent/">
+              <button class="btn" id="btnLibPrefixAdd">添加</button>
+            </div>
+            <div class="row wrap">
+              <button class="btn primary" id="btnLibPrefixSave">保存</button>
+              <button class="btn" id="btnLibPrefixReset">恢复默认</button>
+              <button class="btn" id="btnLibPrefixCancel">取消</button>
+              <span class="muted">保存在程序同目录的 libraries_protect.txt，一行一个前缀。</span>
+            </div>
+          </div>
+        </div>
+        <div class="card grow">
+          <div class="table-wrap">
+            <table class="items-table">
+              <thead><tr><th class="col-check"><input type="checkbox" class="selAll" title="全选 / 全不选本页"></th><th>子类</th><th>路径</th><th>大小</th><th>原因</th></tr></thead>
+              <tbody class="itemsBody"><tr><td colspan="5" class="empty">尚未扫描。</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ Java 清理 ============ -->
+      <section id="page-java" class="page clean-page">
+        <div class="card">
+          <div class="row wrap">
+            <label><input type="checkbox" id="selJava" checked> 启用 Java 无用内容清理</label>
+            <span class="muted">默认自动搜索游戏文件夹内携带的 Java；若未找到，可手动添加 Java 根目录或 java.exe 路径。绝不删除 bin/java.exe、核心 DLL、lib/modules、conf/ 等运行时文件。</span>
+          </div>
+          <div id="javaDiscoveryStatus" class="java-status muted">等待选择游戏目录后自动搜索 Java…</div>
+          <div id="javaDiscoveredList" class="chips"></div>
+          <div class="row wrap">
+            <input id="javaPathInput" type="text" class="wide" placeholder="手动添加 Java 路径（可填 JDK/JRE 根目录、上级合集目录或 java.exe）" spellcheck="false">
+            <button class="btn small" id="btnJavaBrowseDir">选择文件夹…</button>
+            <button class="btn small" id="btnJavaBrowseExe">选择 java.exe…</button>
+            <button class="btn small primary" id="btnJavaAdd">添加路径</button>
+            <button class="btn small" id="btnJavaRescan">重新搜索游戏目录</button>
+          </div>
+          <div class="row wrap">
+            <label><input type="checkbox" id="javaSymbols" checked> 调试符号与转储 (.pdb / .diz / .hprof)</label>
+            <label><input type="checkbox" id="javaSources" checked> 源码与示例 (src.zip / demo / sample)</label>
+            <label><input type="checkbox" id="javaDocs" checked> 文档与独立工具 (man / missioncontrol / visualvm)</label>
+            <label><input type="checkbox" id="javaJdkDev" checked> JDK 开发组件 (jmods / include / ct.sym，不影响游戏运行)</label>
+            <label><input type="checkbox" id="javaLegal"> 许可声明 (legal/)</label>
+            <label><input type="checkbox" id="javaDevBin"> JDK 编译工具 (javac / tools.jar)</label>
+          </div>
+        </div>
+        <div class="card grow">
+          <div class="table-wrap">
+            <table class="items-table">
+              <thead><tr><th class="col-check"><input type="checkbox" class="selAll" title="全选 / 全不选本页"></th><th>子类</th><th>路径</th><th>大小</th><th>原因</th></tr></thead>
+              <tbody class="itemsBody"><tr><td colspan="5" class="empty">尚未扫描。选择目录后点击「开始扫描」。</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ JAR 优化 ============ -->
+      <section id="page-jar" class="page">
+        <div class="card">
+          <div class="row wrap">
+            <select id="jarSelect" class="wide"></select>
+            <button class="btn" id="btnJarBrowse">选择 JAR…</button>
+            <button class="btn" id="btnJarRefresh">刷新列表</button>
+            <button class="btn primary" id="btnJarAnalyze">分析</button>
+          </div>
+          <div class="muted">无损重打包：去签名 / 去重 / 最高压缩 / 智能存储，不改动任何类与资源内容。</div>
+          <div id="jarAnalysis" class="kv"></div>
+          <div class="row wrap">
+            <label><input type="checkbox" id="joStrip" checked> 移除签名文件</label>
+            <label><input type="checkbox" id="joDedup" checked> 重复条目去重</label>
+            <label><input type="checkbox" id="joMax" checked> 最高压缩</label>
+            <label><input type="checkbox" id="joSmart" checked> 已压缩资源直存</label>
+            <label><input type="checkbox" id="joBackup" checked> 保留 .bak 备份</label>
+            <button class="btn primary" id="btnJarOptimize">开始优化</button>
+          </div>
+          <div id="jarResult"></div>
+        </div>
+      </section>
+
+      <!-- ============ 主界面定制 ============ -->
+      <section id="page-menu" class="page">
+        <div class="card">
+          <div class="row wrap">
+            <select id="menuJarSelect" class="wide"></select>
+            <button class="btn" id="btnMenuJarBrowse">选择 JAR…</button>
+            <button class="btn primary" id="btnMenuLoad">读取主界面</button>
+            <button class="btn" id="btnMenuRestoreBak">从 .bak 整体还原</button>
+          </div>
+          <div class="muted">可替换 Logo / 全景图 / 背景 / 按钮贴图 / 图标 / 字体，编辑任意语言文字（含按钮名称）、闪烁标语、终末之诗与资源包描述。写入前自动保存原始副本，可逐条还原。</div>
+        </div>
+        <div class="card grow hidden" id="menuEditor">
+          <div class="tabs">
+            <button class="tab active" data-mtab="entries">资源条目</button>
+            <button class="tab" data-mtab="lang">界面文字</button>
+            <button class="tab" data-mtab="misc">标语 / 名单 / 描述</button>
+          </div>
+          <div id="mtab-entries" class="mtab active">
+            <div id="menuTextPanel" class="subpanel hidden">
+              <div class="row wrap">
+                <strong id="menuTextTitle">编辑条目</strong>
+                <span class="spacer"></span>
+                <button class="btn small" id="btnMenuTextCancel">取消</button>
+                <button class="btn small primary" id="btnMenuTextSave">保存</button>
+              </div>
+              <textarea id="menuTextArea" rows="10" spellcheck="false"></textarea>
+            </div>
+            <div class="table-wrap">
+              <table class="items-table">
+                <thead><tr><th>类型</th><th>条目</th><th>大小</th><th>原始副本</th><th>操作</th></tr></thead>
+                <tbody id="menuEntriesBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="mtab-lang" class="mtab">
+            <div class="row wrap">
+              <select id="menuLangSelect"></select>
+              <input id="menuLangSearch" type="text" placeholder="搜索键或文字…" size="22">
+              <label><input type="checkbox" id="menuLangCommon"> 只看常用键</label>
+              <span class="muted" id="menuLangInfo"></span>
+              <span class="spacer"></span>
+              <button class="btn small" id="btnLangPrev">‹</button>
+              <button class="btn small" id="btnLangNext">›</button>
+              <button class="btn primary" id="btnMenuLangSave">保存修改</button>
+            </div>
+            <div class="muted">已存在的键可任意改写；menu.* / titleScreen.* 允许新增；不存在的普通键不会写入。改动先暂存，点「保存修改」才写入 JAR。</div>
+            <div class="table-wrap">
+              <table class="items-table">
+                <thead><tr><th>键</th><th>说明</th><th>文字（可直接编辑）</th></tr></thead>
+                <tbody id="menuLangBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="mtab-misc" class="mtab">
+            <div class="misc-block">
+              <h4>闪烁标语（splashes.txt，每行一条）</h4>
+              <textarea id="menuSplash" rows="5" spellcheck="false"></textarea>
+              <button class="btn primary" id="btnMenuSplashSave">保存标语</button>
+            </div>
+            <div class="misc-block">
+              <h4>终末之诗 / 制作人员名单（credits.json）</h4>
+              <textarea id="menuCredits" rows="8" spellcheck="false"></textarea>
+              <button class="btn primary" id="btnMenuCreditsSave">保存名单</button>
+            </div>
+            <div class="misc-block">
+              <h4>资源包描述（pack.mcmeta）</h4>
+              <input id="menuPackDesc" type="text" class="wide">
+              <button class="btn primary" id="btnMenuPackSave">保存描述</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 打包单文件 MC ============ -->
+      <section id="page-pack" class="page">
+        <div class="card">
+          <div class="row wrap">
+            <h3 class="inline">打包单文件 MC</h3>
+            <span class="muted">把整个游戏目录原样打包成单个 exe：<code>assets</code>、<code>libraries</code>、<code>java25</code>、<code>versions</code>，以及 <code>mods</code>、<code>config</code>、存档、<code>options.txt</code> 等全部内容都按原路径带上（只跳过 logs、crash-reports、debug、data、downloads、natives 这类会重新生成的痕迹）；首次运行时按原文件夹结构解压成 exe 同级的原目录名文件夹（如 <code>.minecraft</code>），之后直接在终端里启动并显示日志。玩家名 = exe 文件名，改名即可更改。</span>
+          </div>
+          <div class="row wrap">
+            <span class="muted">版本列表用于校验与选择默认启动版本；<code>versions/</code> 下所有版本都会一起打包，多版本时用 <code>--version 版本名</code> 指定启动版本，否则启动默认版本</span>
+            <span class="spacer"></span>
+            <button class="btn small" id="btnPackRefresh">刷新版本列表</button>
+          </div>
+          <div id="packVersions" class="pack-versions"><div class="empty">请先在上方选择游戏目录。</div></div>
+          <div class="row wrap">
+            <label>默认启动版本
+              <select id="packDefault"></select>
+            </label>
+            <label class="grow">输出 exe
+              <input id="packOut" type="text" class="grow" placeholder="例如 E:\Games\Steve.exe" spellcheck="false">
+            </label>
+            <button class="btn small" id="btnPackBrowse">浏览…</button>
+          </div>
+          <div class="row wrap">
+            <button class="btn" id="btnPackPlan">分析</button>
+            <button class="btn primary" id="btnPackBuild">开始打包</button>
+            <span id="packStatus" class="muted"></span>
+          </div>
+          <div id="packProgressWrap" class="progress-wrap hidden">
+            <div class="progress-track"><div id="packBar" class="progress-fill"></div></div>
+            <span id="packProgress" class="muted"></span>
+          </div>
+        </div>
+        <div class="card grow hidden" id="packResultCard">
+          <div id="packPlanInfo" class="kv"></div>
+          <div id="packWarnings"></div>
+          <div id="packResult" class="kv"></div>
+        </div>
+      </section>
+
+      <!-- ============ 游戏优化 ============ -->
+      <section id="page-optimize" class="page">
+        <div class="card">
+          <div class="row wrap">
+            <h3 class="inline">画质性能调优（options.txt）</h3>
+            <button class="btn" id="btnOptRefresh">读取当前设置</button>
+            <button class="btn" id="btnOptRestore">还原上次备份</button>
+          </div>
+          <div class="muted">只修改文件中已存在的设置键，写入前自动备份为 options.txt.mc-cleaner.bak；渲染距离、粒子、平滑光照、云、实体阴影等按预设一键调整。请先启动过一次游戏以生成设置文件。</div>
+          <div id="optStatus" class="muted"></div>
+          <div id="optKeys"></div>
+          <div class="preset-row" id="presetRow"></div>
+        </div>
+        <div class="card">
+          <div class="row wrap">
+            <h3 class="inline">自定义设置</h3>
+            <span class="muted">逐项填写要写入的值，留空则不改；只改已存在的键，写入前自动备份。</span>
+            <span class="spacer"></span>
+            <label>从预设填充
+              <select id="optCustomPreset"></select>
+            </label>
+            <button class="btn" id="btnOptCustomFill">填入</button>
+            <button class="btn" id="btnOptCustomClear">清空</button>
+            <button class="btn primary" id="btnOptCustomApply">应用自定义（自动备份）</button>
+          </div>
+          <div class="table-wrap custom-wrap">
+            <table class="items-table" id="optCustomTable">
+              <thead><tr><th>设置项</th><th>键名</th><th>当前值</th><th>新值</th></tr></thead>
+              <tbody id="optCustomBody"><tr><td colspan="4" class="empty">点击「读取当前设置」后列出可调项。</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="row wrap">
+            <h3 class="inline">日志与崩溃报告</h3>
+            <span class="muted">logs/ · crash-reports/ · .mixin.out/ · hs_err_pid*.log 的清理在「使用痕迹」页，勾选对应项后重新扫描即可。</span>
+            <span class="spacer"></span>
+            <button class="btn" id="btnJumpTrace">前往使用痕迹</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 文件还原 ============ -->
+      <section id="page-restore" class="page">
+        <div class="card">
+          <div class="row wrap">
+            <h3 class="inline">文件还原（联网下载）</h3>
+            <span class="muted">这里记录通过本工具清理掉、且能从官方源重新下载的文件：<code>assets/objects</code> 语言 / 音频资源对象（resources.download.minecraft.net）与 <code>libraries/</code> 依赖库（libraries.minecraft.net）。勾选要还原的条目后点「下载并还原」，程序会重新下载并校验 SHA-1 后放回原位置：<b>优先官方源，官方源下载失败或校验不通过时自动切换 BMCLAPI 镜像源</b>（bmclapi2.bangbang93.com）。语言文件还会把清理时移除的索引条目写回 <code>assets/indexes</code>。日志、Config、调试目录等本地文件无法联网下载，请到 Windows 回收站还原。</span>
+          </div>
+          <div class="row wrap">
+            <button class="btn" id="btnRestoreRefresh">刷新列表</button>
+            <button class="btn" id="btnRestoreAll">全选可还原</button>
+            <button class="btn" id="btnRestoreNone">全不选</button>
+            <span class="spacer"></span>
+            <span id="restoreSummary" class="muted">已选 0 项 / 0 B</span>
+            <button class="btn" id="btnRestoreClear" title="只清除状态为「已还原」的记录，不影响未还原的条目">清除已还原记录</button>
+            <button class="btn primary" id="btnRestoreDo">下载并还原所选</button>
+          </div>
+          <div id="restoreProgressWrap" class="progress-wrap hidden">
+            <div class="progress-track"><div id="restoreProgressBar" class="progress-fill"></div></div>
+            <span id="restoreProgress" class="muted"></span>
+          </div>
+        </div>
+        <div class="card grow">
+          <div class="table-wrap">
+            <table class="items-table restore-table">
+              <thead><tr><th class="col-check"><input type="checkbox" id="restoreSelAll" title="全选 / 全不选可还原条目"></th><th>清理时间</th><th>类型</th><th>类别</th><th>原路径</th><th>大小</th><th>下载源</th><th>状态</th></tr></thead>
+              <tbody id="restoreBody"><tr><td colspan="8" class="empty">尚未加载。</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 警告与日志 ============ -->
+      <section id="page-log" class="page">
+        <div class="card">
+          <h3 class="inline">扫描警告</h3>
+          <div id="warnList" class="warn-list"><div class="empty">暂无警告。</div></div>
+        </div>
+        <div class="card grow">
+          <div class="row"><h3 class="inline">操作日志</h3><span class="spacer"></span><button class="btn small" id="btnClearLog">清空</button></div>
+          <div id="opLog" class="op-log"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 底部统一删除栏：左→右 导出清单 / 删除方式 / 删除（最右） -->
+    <div id="cleanBar" class="card delete-bar">
+      <span id="deleteSummary" class="muted">已选 0 项 / 0 B</span>
+      <label><input type="checkbox" id="cleanEmptyDirs" checked> 清理空目录</label>
+      <div id="deleteProgressWrap" class="progress-wrap hidden">
+        <div class="progress-track"><div id="deleteProgressBar" class="progress-fill"></div></div>
+        <span id="deleteProgress" class="muted"></span>
+      </div>
+      <span class="spacer"></span>
+      <button class="btn" id="btnExport">导出清单</button>
+      <span class="sep"></span>
+      <label><input type="radio" name="delMode" value="recycle" checked> 回收站</label>
+      <label><input type="radio" name="delMode" value="permanent"> 永久删除</label>
+      <button class="btn primary" id="btnClean">删除</button>
+    </div>
+  </main>
+</div>
+
+<div id="snackbar" class="snackbar hidden">
+  <span id="snackbarText"></span>
+  <button id="snackbarClose" class="snackbar-close" title="关闭">关闭</button>
+</div>
+
+<!-- 扫描进度：底部弹窗 -->
+<div id="scanBox" class="scan-box hidden">
+  <div class="scan-box-head">
+    <span id="scanTitle">正在扫描…</span>
+    <span id="scanStage" class="muted"></span>
+  </div>
+  <div class="progress-track"><div id="scanBar" class="progress-fill"></div></div>
+  <div class="scan-box-foot">
+    <span id="scanPercent">0%</span>
+    <span id="scanFound" class="muted"></span>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
